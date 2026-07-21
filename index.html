@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Naive String Matching Visualizer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --good: #34d399;
+    --bad: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(160deg, var(--bg), #111827);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  p.subtitle { color: var(--muted); margin-top: 0; margin-bottom: 20px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 0.8rem; color: var(--muted); }
+  input[type="text"] {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    width: 100%;
+    font-family: 'Consolas', monospace;
+  }
+  #textInput { min-width: 420px; }
+  #patternInput { min-width: 180px; }
+  button {
+    background: var(--accent);
+    color: #0b1220;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: transform 0.1s ease, opacity 0.2s ease;
+  }
+  button:hover { opacity: 0.9; }
+  button:active { transform: scale(0.97); }
+  button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .text-view {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 16px;
+    font-family: 'Consolas', monospace;
+  }
+  .char-cell {
+    min-width: 26px;
+    padding: 6px 2px;
+    text-align: center;
+    border-radius: 6px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+    position: relative;
+    transition: all 0.2s ease;
+  }
+  .char-cell .idx {
+    display: block;
+    font-size: 0.6rem;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .char-cell.window { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .char-cell.match { background: var(--good); color: #062018; font-weight: 700; }
+  .char-cell.mismatch { background: var(--bad); color: #240808; font-weight: 700; }
+  .char-cell.compare { background: var(--warn); color: #1a1400; font-weight: 700; }
+  .pattern-row {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+    font-family: 'Consolas', monospace;
+  }
+  .log {
+    margin-top: 16px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    max-height: 260px;
+    overflow-y: auto;
+    font-family: 'Consolas', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .log .step { color: var(--muted); }
+  .log .step b { color: var(--text); }
+  .log .step.hit { color: var(--good); }
+  .result { margin-top: 14px; font-weight: 600; font-size: 1rem; }
+  .result.ok { color: var(--good); }
+  .result.no { color: var(--bad); }
+  .explain { font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+  .explain code {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+  footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔤 Naive String Matching Visualizer</h1>
+  <p class="subtitle">Slides the pattern over the text one position at a time, comparing character by character.</p>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="field" style="flex: 1;">
+        <label for="textInput">Text</label>
+        <input type="text" id="textInput" value="ABABDABACDABABCABAB">
+      </div>
+      <div class="field">
+        <label for="patternInput">Pattern</label>
+        <input type="text" id="patternInput" value="ABABCABAB">
+      </div>
+      <div class="btn-row">
+        <button onclick="runSearch()">Run Search</button>
+        <button class="secondary" onclick="randomize()">🎲 Random Example</button>
+      </div>
+    </div>
+
+    <div id="textView" class="text-view"></div>
+    <div id="patternView" class="pattern-row"></div>
+    <div id="resultLine" class="result"></div>
+    <div id="log" class="log"></div>
+  </div>
+
+  <div class="panel explain">
+    <b>How it works:</b> For every starting index <code>i</code> in the text (from 0 to n - m),
+    compare the pattern against <code>text[i..i+m]</code> character by character. If all characters
+    match, record <code>i</code> as a match. If a mismatch occurs, move the window one position right
+    and try again.<br><br>
+    Time complexity: <b>O(n·m)</b> worst case (n = text length, m = pattern length), since every
+    window may require up to m comparisons.
+  </div>
+
+  <footer>Naive String Matching Visualizer — pure HTML/CSS/JS, no dependencies</footer>
+</div>
+
+<script>
+function renderText(text, state) {
+  const view = document.getElementById('textView');
+  view.innerHTML = '';
+  text.split('').forEach((ch, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'char-cell';
+    if (state) {
+      if (i >= state.windowStart && i < state.windowStart + state.patternLen) {
+        cell.classList.add('window');
+      }
+      if (i === state.compareIndex) {
+        cell.classList.add(state.compareResult === 'match' ? 'match' : (state.compareResult === 'mismatch' ? 'mismatch' : 'compare'));
+      }
+      if (state.matchedIndices && state.matchedIndices.includes(i) && state.completedMatchStart !== undefined &&
+          i >= state.completedMatchStart && i < state.completedMatchStart + state.patternLen) {
+        cell.classList.add('match');
+      }
+    }
+    cell.innerHTML = `<span class="idx">${i}</span>${ch}`;
+    view.appendChild(cell);
+  });
+}
+
+function renderPattern(pattern, windowStart, compareOffset) {
+  const view = document.getElementById('patternView');
+  view.innerHTML = '';
+  const pad = document.createElement('div');
+  pad.style.minWidth = (windowStart * 30) + 'px';
+  view.appendChild(pad);
+  pattern.split('').forEach((ch, j) => {
+    const cell = document.createElement('div');
+    cell.className = 'char-cell';
+    if (j === compareOffset) cell.classList.add('compare');
+    cell.innerHTML = `<span class="idx">${j}</span>${ch}`;
+    view.appendChild(cell);
+  });
+}
+
+function naiveStringMatch(text, pattern, onStep) {
+  const n = text.length;
+  const m = pattern.length;
+  const matches = [];
+  let comparisons = 0;
+
+  for (let i = 0; i <= n - m; i++) {
+    let j = 0;
+    while (j < m) {
+      comparisons++;
+      const isMatch = text[i + j] === pattern[j];
+      onStep({
+        windowStart: i,
+        patternLen: m,
+        compareIndex: i + j,
+        compareOffset: j,
+        compareResult: isMatch ? 'match' : 'mismatch',
+        comparisons
+      });
+      if (!isMatch) break;
+      j++;
+    }
+    if (j === m) {
+      matches.push(i);
+      onStep({
+        windowStart: i,
+        patternLen: m,
+        compareIndex: -1,
+        compareOffset: -1,
+        compareResult: 'fullmatch',
+        comparisons,
+        matchFoundAt: i
+      });
+    }
+  }
+  return { matches, comparisons };
+}
+
+function runSearch() {
+  const text = document.getElementById('textInput').value;
+  const pattern = document.getElementById('patternInput').value;
+  const logEl = document.getElementById('log');
+  const resultEl = document.getElementById('resultLine');
+  logEl.innerHTML = '';
+  resultEl.className = 'result';
+  resultEl.textContent = '';
+
+  if (!pattern || pattern.length === 0 || pattern.length > text.length) {
+    resultEl.textContent = 'Please enter a valid pattern (shorter than or equal to the text).';
+    resultEl.classList.add('no');
+    renderText(text, null);
+    renderPattern(pattern || '', 0, -1);
+    return;
+  }
+
+  const capturedSteps = [];
+  const result = naiveStringMatch(text, pattern, (state) => capturedSteps.push(state));
+
+  let stepIndex = 0;
+  const delayStep = 120;
+
+  function playStep() {
+    if (stepIndex >= capturedSteps.length) {
+      renderText(text, { windowStart: -1, patternLen: pattern.length, compareIndex: -1 });
+      renderPattern(pattern, 0, -1);
+      if (result.matches.length > 0) {
+        resultEl.textContent = `✅ Pattern found at index${result.matches.length > 1 ? 'es' : ''}: ${result.matches.join(', ')} (${result.comparisons} comparisons).`;
+        resultEl.classList.add('ok');
+      } else {
+        resultEl.textContent = `❌ Pattern not found in text (${result.comparisons} comparisons).`;
+        resultEl.classList.add('no');
+      }
+      return;
+    }
+
+    const state = capturedSteps[stepIndex];
+    renderText(text, state);
+    renderPattern(pattern, state.windowStart, state.compareOffset);
+
+    const line = document.createElement('div');
+    if (state.compareResult === 'fullmatch') {
+      line.className = 'step hit';
+      line.innerHTML = `🎯 Full match at index <b>${state.matchFoundAt}</b>`;
+    } else {
+      line.className = 'step';
+      line.innerHTML = `Window start=<b>${state.windowStart}</b>, comparing text[${state.compareIndex}]='<b>${text[state.compareIndex]}</b>' vs pattern[${state.compareOffset}]='<b>${pattern[state.compareOffset]}</b>' → ${state.compareResult === 'match' ? 'match, continue' : 'mismatch, shift window'}`;
+    }
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+
+    stepIndex++;
+    setTimeout(playStep, delayStep);
+  }
+  playStep();
+}
+
+function randomize() {
+  const alphabet = 'ABCD';
+  const n = 18 + Math.floor(Math.random() * 8);
+  let text = '';
+  for (let i = 0; i < n; i++) {
+    text += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  const m = 3 + Math.floor(Math.random() * 4);
+  const start = Math.floor(Math.random() * (n - m));
+  const pattern = text.substr(start, m);
+
+  document.getElementById('textInput').value = text;
+  document.getElementById('patternInput').value = pattern;
+  renderText(text, null);
+  renderPattern(pattern, 0, -1);
+}
+
+// initial render
+renderText(document.getElementById('textInput').value, null);
+renderPattern(document.getElementById('patternInput').value, 0, -1);
+</script>
+</body>
+</html>
